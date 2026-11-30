@@ -16,7 +16,7 @@ jobs:
         run: |
           unzip -o patch.zip
           chmod +x gradlew
-          ./gradlew assembleDebug assembleRelease --no-daemon
+          ./gradlew assembleDebug assembleRelease --no-daemon -PciBuild=$((2000 + ${{ github.run_number }}))
       - name: Release
         run: |
           gh release create build-${{ github.run_number }} app/build/outputs/apk/*/*.apk --title build-${{ github.run_number }} --notes Aibox --latest
