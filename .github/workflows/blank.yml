@@ -1,0 +1,54 @@
+name: Build APK
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'patch.zip'
+      - '.github/workflows/blank.yml'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: temurin
+
+      - name: Prepare source from patch.zip
+        run: |
+          if [ -f patch.zip ]; then
+            unzip -o patch.zip
+          fi
+          chmod +x gradlew
+          if [ -f .apply-delete.txt ]; then
+            sed 's/\r$//' .apply-delete.txt | while IFS= read -r f; do
+              if [ -n "$f" ]; then rm -f -- "$f"; fi
+            done
+          fi
+
+      - name: Build
+        run: |
+          VERSION_CODE=$((2000 + ${{ github.run_number }}))
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          ./gradlew assembleDebug assembleRelease --no-daemon -PciBuild="$VERSION_CODE"
+
+      - name: Publish release
+        run: |
+          gh release delete "build-$VERSION_CODE" --yes || true
+          gh release create "build-$VERSION_CODE" \
+            app/build/outputs/apk/debug/app-debug.apk \
+            app/build/outputs/apk/release/app-release.apk \
+            --title "AI Box $VERSION_CODE" \
+            --notes "Автоматическая сборка" \
+            --latest
+        env:
+          GH_TOKEN: ${{ github.token }}
